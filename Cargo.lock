@@ -10,7 +10,7 @@ checksum = "ea3fbd2c4fd6be25e9385d188ce4265d2116f4fe5704089651d19982236c814b"
 
 [[package]]
 name = "zeuhl_sem"
-version = "0.3.0"
+version = "0.3.1"
 dependencies = [
  "zeuhl_fraction",
 ]
