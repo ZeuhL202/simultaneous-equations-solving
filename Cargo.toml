@@ -18,4 +18,4 @@ license = "MIT"
 maintenance = { status = "actively-developed" }
 
 [dependencies]
-zeuhl_fraction = "0.1.0"
+zeuhl_fraction = "0.1.4"
