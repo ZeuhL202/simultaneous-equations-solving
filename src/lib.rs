@@ -25,10 +25,10 @@ impl SEM {
     ///
     /// // term_len = 12
     ///
-    /// // i = 0  (i.pow(2) + i) =  0  (Greater than 0)
-    /// // i = 1  (i.pow(2) + i) =  2  (Greater than 0)
-    /// // i = 2  (i.pow(2) + i) =  6  (Greater than 0)
-    /// // i = 3  (i.pow(2) + i) = 12  (Equal   to   0)
+    /// // i = 0  (i.pow(2) + i) =  0  (Less  than term_len)
+    /// // i = 1  (i.pow(2) + i) =  2  (Less  than term_len)
+    /// // i = 2  (i.pow(2) + i) =  6  (Less  than term_len)
+    /// // i = 3  (i.pow(2) + i) = 12  (Equal to   term_len)
     ///
     /// // unknown_num = 3
     /// assert_eq!(sem.unknown_num, 3);
@@ -38,11 +38,11 @@ impl SEM {
         let mut i: usize = 0;
 
         loop {
-            let frac_left = frac_len - i.pow(2) - i;
+            let term_len = i.pow(2) + i;
 
-            if frac_left == 0 {
+            if term_len == frac_len {
                 break i;
-            } else if frac_left > 0 {
+            } else if term_len < frac_len {
                 i += 1;
             } else {
                 // painc because the input is not solvable sem
@@ -134,6 +134,10 @@ impl SEM {
     /// Solves the sem using gaussian elimination
     /// 連立方程式をガウスの消去法で解く
     ///
+    /// # Panics
+    /// Panics if the sem has no unique solution
+    /// 解が一意に定まらない場合はpanicする
+    ///
     /// # Examples
     /// ```
     /// use zeuhl_fraction::Fraction;
@@ -159,6 +163,13 @@ impl SEM {
         // Use forward elimination to zero out the lower triangle
         // 前進消去で下三角行列を0にする
         for i in 0..self.unknown_num {
+            // Swap in a row whose pivot is not 0
+            // ピボットが0でない行と入れ替える
+            let pivot_row = (i..self.unknown_num)
+                .find(|&row| self.value[row][i].numerator != 0)
+                .expect("the sem has no unique solution");
+            self.value.swap(i, pivot_row);
+
             // Set the diagonal elements to 1
             // 対角要素を1にする
             let pivot = self.value[i][i];
@@ -668,6 +679,48 @@ mod tests {
             ],
             vec![1, 2, 3, 4]
         );
+    }
+
+    #[test]
+    fn gauss_zero_pivot() {
+        gauss_temp(
+            vec![
+                0, 1, 2,
+                1, 0, 3,
+            ],
+            vec![3, 2]
+        );
+    }
+
+    // the pivot becomes 0 during the elimination
+    #[test]
+    fn gauss_zero_pivot_midway() {
+        gauss_temp(
+            vec![
+                1, 1,  1, 6,
+                1, 1,  2, 9,
+                1, 2, -1, 2,
+            ],
+            vec![1, 2, 3]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "the sem has no unique solution")]
+    fn gauss_singular() {
+        gauss_temp(
+            vec![
+                1, 1, 1,
+                2, 2, 3,
+            ],
+            vec![0, 0]
+        );
+    }
+
+    #[test]
+    #[should_panic(expected = "not a valid unknown_num")]
+    fn invalid_len() {
+        SEM::new_from_deno1(vec![1, 2, 3]);
     }
 
     #[test]
