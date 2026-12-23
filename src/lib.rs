@@ -173,7 +173,9 @@ impl SEM {
 
         // Use backward substitution to zero out the upper triangle
         // 後退代入で上三角行列を0にする
-        for i in 1..self.unknown_num {
+        // Going from the last row up keeps the pivot rows zero except for the constant term
+        // 最終行から行うことで、ピボット行は定数項以外が0になる
+        for i in (1..self.unknown_num).rev() {
             self.backward_substitution(i, debug);
         }
     }
@@ -206,9 +208,16 @@ impl SEM {
     pub fn direct_transformation(&mut self, pivot_index: usize, target_row: usize) {
         let factor = self.value[target_row][pivot_index];
 
+        if factor.numerator == 0 {
+            return
+        }
+
         for i in pivot_index..=self.unknown_num {
             let value_pivot_index = self.value[pivot_index][i];
-            self.value[target_row][i] -= value_pivot_index * factor;
+
+            if value_pivot_index.numerator != 0 {
+                self.value[target_row][i] -= value_pivot_index * factor;
+            }
         }
     }
 
@@ -294,7 +303,7 @@ impl SEM {
 
     fn iterative_model(
         &mut self,
-        func: fn(&mut SEM, f64, &mut Vec<f64>, &mut Vec<f64>),
+        func: fn(&[Vec<f64>], f64, &mut Vec<f64>, &mut Vec<f64>),
         omega: f64,
         convergence_conditions: f64,
         debug: bool
@@ -307,6 +316,13 @@ impl SEM {
             println!("i   0: {}", "         0 ".repeat(self.unknown_num));
         }
 
+        // Convert once, as_f64 divides on every call
+        // as_f64は呼び出しごとに除算するため、最初に一度だけ変換する
+        let value: Vec<Vec<f64>> = self.value
+            .iter()
+            .map(|row| row.iter().map(Fraction::as_f64).collect())
+            .collect();
+
         let mut attempts = 0;
         loop {
             if attempts > 10000 {
@@ -314,7 +330,7 @@ impl SEM {
                 break;
             }
 
-            func(self, omega, &mut x_current, &mut x_before);
+            func(&value, omega, &mut x_current, &mut x_before);
 
             if {
                 let mut sum = 0f64;
@@ -334,7 +350,7 @@ impl SEM {
                 println!();
             }
 
-            x_before = x_current.clone();
+            x_before.copy_from_slice(&x_current);
             attempts += 1;
         }
 
@@ -365,21 +381,23 @@ impl SEM {
     /// ```
     pub fn jacobi_iterative(&mut self, convergence_conditions: f64, debug: bool) -> Vec<isize> {
         fn func (
-            sem: &mut SEM,
+            value: &[Vec<f64>],
             _: f64,
             x_current: &mut Vec<f64>,
             x_before: &mut Vec<f64>
         ) {
-            for i in 0..sem.unknown_num {
+            let unknown_num = x_current.len();
+
+            for i in 0..unknown_num {
                 let mut sum = 0f64;
 
-                for j in 0..sem.unknown_num {
+                for j in 0..unknown_num {
                     if i != j {
-                        sum += sem.value[i][j].as_f64() * x_before[j];
+                        sum += value[i][j] * x_before[j];
                     }
                 }
 
-                x_current[i] = (sem.value[i][sem.unknown_num].as_f64() - sum) / sem.value[i][i].as_f64();
+                x_current[i] = (value[i][unknown_num] - sum) / value[i][i];
             }
         }
 
@@ -407,21 +425,23 @@ impl SEM {
     /// ```
     pub fn gauss_seidel(&mut self, convergence_conditions: f64, debug: bool) -> Vec<isize> {
         fn func (
-            sem: &mut SEM,
+            value: &[Vec<f64>],
             _: f64,
             x_current: &mut Vec<f64>,
             x_before: &mut Vec<f64>
         ) {
-            for i in 0..sem.unknown_num {
+            let unknown_num = x_current.len();
+
+            for i in 0..unknown_num {
                 let mut ans = 0f64;
 
-                for j in 0..=sem.unknown_num {
+                for j in 0..=unknown_num {
                     if j == i {
                         continue
                     }
 
-                    ans += sem.value[i][j].as_f64() * {
-                        if j == sem.unknown_num {
+                    ans += value[i][j] * {
+                        if j == unknown_num {
                             1f64
                         } else if j < i {
                             -x_current[j]
@@ -431,7 +451,7 @@ impl SEM {
                     };
                 }
 
-                ans /= sem.value[i][i].as_f64();
+                ans /= value[i][i];
                 x_current[i] = ans;
             }
         }
@@ -460,21 +480,23 @@ impl SEM {
     /// ```
     pub fn sor(&mut self, omega: f64, convergence_conditions: f64, debug: bool) -> Vec<isize> {
         fn func (
-            sem: &mut SEM,
+            value: &[Vec<f64>],
             omega: f64,
             x_current: &mut Vec<f64>,
             x_before: &mut Vec<f64>
         ){
-            for i in 0..sem.unknown_num {
+            let unknown_num = x_current.len();
+
+            for i in 0..unknown_num {
                 let mut ans = 0f64;
 
-                for j in 0..=sem.unknown_num {
+                for j in 0..=unknown_num {
                     if j == i {
                         continue
                     }
 
-                    ans += sem.value[i][j].as_f64() * {
-                        if j == sem.unknown_num {
+                    ans += value[i][j] * {
+                        if j == unknown_num {
                             1f64
                         } else if j < i {
                             -x_current[j]
@@ -484,7 +506,7 @@ impl SEM {
                     };
                 }
 
-                ans /= sem.value[i][i].as_f64();
+                ans /= value[i][i];
                 ans *= omega;
 
                 ans += (1.0 - omega) * x_current[i];
@@ -646,6 +668,22 @@ mod tests {
             ],
             vec![1, 2, 3, 4]
         );
+    }
+
+    #[test]
+    fn gauss_unreduced_zeros() {
+        let mut sem = SEM::new_from_tuple(vec![
+            (2, 2), (0, 2), (0, 3), (4, 2),
+            (0, 2), (2, 2), (4, 2), (8, 1),
+            (0, 4), (0, 5), (3, 3), (6, 2),
+        ]);
+        sem.gaussian_elimination(false);
+
+        assert_eq!(sem, SEM::new_from_deno1(vec![
+            1, 0, 0, 2,
+            0, 1, 0, 2,
+            0, 0, 1, 3,
+        ]));
     }
 
     fn jakobi_temp(
