@@ -6,7 +6,7 @@ edition = "2024"
 description = "A sem (Simultaneous Equation Model) that has the ability to solve equations using Gaussian elimination or Jacobi methods."
 
 documentation = "https://docs.rs/zeuhl_sem/"
-homepage = "https://crates.io/crates/zeuhl_matrix"
+homepage = "https://crates.io/crates/zeuhl_sem"
 repository = "https://github.com/ZeuhL202/simultaneous-equations-solving"
 
 readme = "README.md"
