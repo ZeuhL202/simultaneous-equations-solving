@@ -1,16 +1,17 @@
 [package]
 name = "zeuhl_sem"
-version = "0.2.6"
+version = "0.3.0"
 edition = "2024"
 
 description = "A sem (Simultaneous Equation Model) that has the ability to solve equations using Gaussian elimination or Jacobi methods."
 
-documentation = "https://docs.rs/zeuhl_matrix/"
+documentation = "https://docs.rs/zeuhl_sem/"
 homepage = "https://crates.io/crates/zeuhl_matrix"
-repository = "https://github.com/ZeuhL202/Matrix-Solving"
+repository = "https://github.com/ZeuhL202/simultaneous-equations-solving"
 
 readme = "README.md"
 
+keywords = ["zeuhl", "fraction", "math"]
 categories = ["mathematics"]
 license = "MIT"
 
